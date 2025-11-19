@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Birthday Puzzle</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{--width:33vw;}
+    html,body{height:100%;margin:0;background:#fff;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:#111}
+    .wrap{display:flex;align-items:flex-start;justify-content:center;height:100%;padding:40px}
+    .card{width:var(--width);max-width:420px;box-sizing:border-box}
+
+    .chat{border-radius:8px;padding:18px 16px;box-sizing:border-box}
+    .bubble{background:transparent;padding:8px 6px;margin:8px 0;font-size:15px}
+    .from-me{align-self:flex-end;text-align:right}
+    .typing{white-space:pre-wrap;display:inline-block}
+
+    form.inline{margin-top:12px}
+    input[type=text]{width:100%;padding:10px 12px;font-size:15px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box}
+    button{margin-top:8px;padding:8px 12px;border-radius:8px;border:0;background:#111;color:#fff;font-weight:600}
+
+    .boxes{display:flex;gap:8px;margin-top:12px}
+    .box{flex:1;height:70px;border-radius:6px;cursor:pointer;border:1px solid #ccc}
+
+    .small{font-size:13px;color:#666;margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <form id="nameForm" class="inline" onsubmit="return false;">
+        <input id="nameInput" type="text" placeholder="Enter name" autocomplete="off" />
+        <button id="submitName">Go</button>
+      </form>
+    </div>
+  </div>
+
+<script>
+const expectedMorseAnswer = "wish you were here"; 
+const expectedName = 'Lê Minh Nhật';
+const typingSpeed = 18; 
+
+const chat = document.getElementById('chat');
+const nameForm = document.getElementById('nameForm');
+const nameInput = document.getElementById('nameInput');
+
+// Utility: append a message bubble and type text char-by-char
+function appendMessage(text, opts = {}){
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  if(opts.me) b.classList.add('from-me');
+  const span = document.createElement('span');
+  span.className = 'typing';
+  b.appendChild(span);
+  chat.appendChild(b);
+  chat.scrollTop = chat.scrollHeight;
+  return typeText(span, text, opts.after);
+}
+
+function typeText(el, text, cb){
+  let i = 0;
+  el.textContent = '';
+  return new Promise(res=>{
+    function step(){
+      if(i <= text.length-1){
+        el.textContent += text[i++];
+        chat.scrollTop = chat.scrollHeight;
+        setTimeout(step, typingSpeed);
+      } else { if(cb) cb(); res(); }
+    }
+    step();
+  });
+}
+
+function clearForm(){ nameInput.value=''; }
+
+// initial behavior
+nameForm.addEventListener('submit', async (e)=>{
+  const v = nameInput.value.trim();
+  if(v !== expectedName){
+    // show not who I'm looking for
+    await appendMessage('Not who im looking for');
+    clearForm();
+    return;
+  }
+  // correct name: proceed
+  nameForm.remove();
+  await appendMessage("Hi, BF. It's Trung, while I'm still thinking of a birthday wish 4 u, I'll make you solve puzzles");
+  await appendMessage("Follow this link", {after:showMorsePrompt});
+});
+
+async function showMorsePrompt(){
+  // show clickable link that opens new tab (placeholder) and then show input prompt
+  const linkBubble = document.createElement('div');
+  linkBubble.className = 'bubble';
+  const a = document.createElement('a');
+  a.href = 'https://drive.google.com/drive/folders/17WQV4h_Fr8SWuOU38cO-J-e14wA8PYYT?usp=sharing'; 
+  a.textContent = 'GG Drive link to my morse code sound';
+  a.target = '_blank';
+  a.rel = 'noopener';
+  linkBubble.appendChild(a);
+  chat.appendChild(linkBubble);
+
+  // show prompt input
+  const form = document.createElement('form');
+  form.className = 'inline';
+  form.onsubmit = (ev)=>{ ev.preventDefault(); checkMorseInput(input.value); };
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'Enter message to get the next key';
+  input.autocomplete = 'off';
+  form.appendChild(input);
+  const btn = document.createElement('button'); btn.textContent='Submit';
+  form.appendChild(btn);
+  const container = document.createElement('div');
+  container.className='bubble';
+  container.appendChild(form);
+  chat.appendChild(container);
+  input.focus();
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function checkMorseInput(value){
+  const v = (value||'').trim();
+  if(expectedMorseAnswer === ''){
+    await appendMessage('Note: developer did not set a required morse answer. Accepting your entry as correct.');
+    proceedToColorQuiz();
+    return;
+  }
+  if(v.toLowerCase() === expectedMorseAnswer.toLowerCase()){
+    await appendMessage('Correct — here is your next puzzle');
+    proceedToColorQuiz();
+  } else {
+    await appendMessage('Wrong message — try again');
+  }
+}
+
+async function proceedToColorQuiz(){
+  // create boxes that cycle through colors on click
+  const boxBubble = document.createElement('div');
+  boxBubble.className='bubble';
+
+  const small = document.createElement('div'); small.className='small'; small.textContent='Click each box to change its color';
+  boxBubble.appendChild(small);
+
+  const boxesWrap = document.createElement('div'); boxesWrap.className='boxes';
+  const colors = ['white', 'blue', 'orange', 'black', 'purple', 'green', 'red', 'yellow'];
+  const boxes = [];
+  for(let i=0;i<3;i++){
+    const b = document.createElement('div'); b.className='box'; b.dataset.index = i; b.dataset.state = 0; b.style.background = colors[0];
+    b.addEventListener('click', ()=>{
+      let s = Number(b.dataset.state);
+      s = (s+1) % colors.length;
+      b.dataset.state = s;
+      b.style.background = colors[s];
+    });
+    boxes.push(b); boxesWrap.appendChild(b);
+  }
+  boxBubble.appendChild(boxesWrap);
+
+  const submit = document.createElement('button'); submit.textContent='Submit'; submit.style.marginTop='10px';
+  submit.addEventListener('click', async ()=>{
+    const seq = boxes.map(b=>colors[Number(b.dataset.state)]);
+    const correct = ['white','black','green'];
+    if(seq.join('|') === correct.join('|')){
+      await appendMessage('Sequence correct — revealing your birthday wish...');
+      showFinalWish();
+    } else {
+      await appendMessage('Sequence incorrect - try again');
+    }
+  });
+  boxBubble.appendChild(submit);
+  chat.appendChild(boxBubble);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function showFinalWish(){
+  await appendMessage("🎂Chúc Nhật sinh nhật vui vẻ nhé🎂, đừng (dừng) gửi mấy cái linh tinh của cậu không tớ nói với mẹ cậu cậu về Giáng Sinh đấy");
+  await appendMessage("...");
+  await appendMessage("Best wishes, Trung");
+}
+
+nameInput.focus();
+
+</script>
+</body>
+</html>
